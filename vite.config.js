@@ -6,7 +6,6 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: false,
     rollupOptions: {
-      input: ['index.html', 'heliostat.html'],
       output: {
         manualChunks: {
           three: ['three'],

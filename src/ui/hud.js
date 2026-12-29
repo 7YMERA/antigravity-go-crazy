@@ -1,3 +1,4 @@
+import { installTrial } from './meridian.js';
 import { CHAPTERS } from '../engine/ride.js';
 import { SCENARIOS, SCENARIO_ORDER } from '../engine/scenarios.js';
 
@@ -50,14 +51,14 @@ export function createHud(container, stage, sound, callbacks = {}) {
           <button type="button" class="hs-btn" id="btn-hold-eclipse" title="Hold to preview Eclipse thermal epoch (C)">
             ${ICONS.eclipse}<span class="hs-btn-label-desktop">Hold Eclipse</span>
           </button>
-          <button type="button" class="hs-btn" id="btn-split" aria-pressed="false" title="Toggle Live 3D Split-Wipe (V)">
+          <button type="button" class="hs-btn" aria-label="Split" id="btn-split" aria-pressed="false" title="Toggle Live 3D Split-Wipe (V)">
             ${ICONS.split}<span class="hs-btn-label-desktop">Split</span>
           </button>
-          <button type="button" class="hs-btn" id="btn-theme" aria-pressed="false" title="Switch Solstice / Eclipse Theme (T)">
+          <button type="button" class="hs-btn" aria-label="Eclipse theme" id="btn-theme" aria-pressed="false" title="Switch Solstice / Eclipse Theme (T)">
             <span id="btn-theme-icon">${ICONS.eclipse}</span>
             <span class="hs-btn-label-desktop" id="btn-theme-label">Eclipse</span>
           </button>
-          <button type="button" class="hs-btn" id="btn-sound" aria-pressed="false" title="Toggle Procedural Audio (M)">
+          <button type="button" class="hs-btn" aria-label="Audio" id="btn-sound" aria-pressed="false" title="Toggle Procedural Audio (M)">
             <span id="btn-sound-icon">${ICONS.soundOff}</span>
             <span class="hs-btn-label-desktop" id="btn-sound-label">Audio</span>
           </button>
@@ -312,10 +313,12 @@ export function createHud(container, stage, sound, callbacks = {}) {
     }
   });
 
+  const syncTrial = installTrial(container, stage, sound);
   let lastChapIdx = -1;
   let lastScenario = '';
 
   function sync() {
+    syncTrial();
     const st = stage.state;
     const ch = CHAPTERS[st.chapter] || CHAPTERS[0];
     const sc = SCENARIOS[st.scenarioId] || SCENARIOS.calibration;
@@ -356,6 +359,7 @@ export function createHud(container, stage, sound, callbacks = {}) {
       regimeBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.scenario === st.scenarioId));
     }
 
+    if (st.trial) { refreshSoundButton(); return; }
     // Ring vernier readouts
     for (let i = 0; i < 4; i++) {
       ringDegEls[i].textContent = `${String(st.ringDegs[i]).padStart(3, '0')}°`;

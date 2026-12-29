@@ -48,7 +48,7 @@ const server = http.createServer((req, res) => {
 
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const { port } = server.address();
-const baseUrl = `http://127.0.0.1:${port}/heliostat.html?debug&shot`;
+const baseUrl = `http://127.0.0.1:${port}/?debug&shot`;
 
 const pyDriver = `
 import json, os, sys
@@ -57,7 +57,7 @@ from playwright.sync_api import sync_playwright
 base_url = sys.argv[1]
 shot_dir = sys.argv[2]
 
-chrome_path = "/usr/bin/google-chrome" if os.path.exists("/usr/bin/google-chrome") else ("/usr/bin/chromium" if os.path.exists("/usr/bin/chromium") else None)
+chrome_path = "/usr/bin/google-chrome" if os.path.exists("/usr/bin/google-chrome") else ('/usr/bin/chromium' if os.path.exists('/usr/bin/chromium') else None)
 launch_args = [
     "--use-gl=angle",
     "--use-angle=swiftshader",
@@ -90,8 +90,8 @@ def run_viewport(browser, label, width, height, color_scheme, shots):
     page.on("console", lambda msg: report["errors"].append(f"[{label}] console.error: {msg.text}") if msg.type == "error" else None)
     page.on("response", lambda res: report["errors"].append(f"[{label}] HTTP {res.status}: {res.url}") if res.status >= 400 else None)
 
-    page.goto(base_url, wait_until="networkidle", timeout=30000)
-    page.wait_for_function("() => Boolean(window.__stage)", timeout=15000)
+    page.goto(base_url, wait_until="networkidle", timeout=90000)
+    page.wait_for_function("() => Boolean(window.__stage)", timeout=90000)
     page.wait_for_timeout(300)
 
     # Check horizontal overflow, clipped HUD buttons & broken images

@@ -37,10 +37,11 @@ if (!supportsWebGL2()) {
   fallbackEl?.classList.add('is-visible');
 } else {
   const sound = createSoundEngine();
-  const cursor = initCursor(reducedMotion);
+  const cursor = initCursor(reducedMotion || isShot);
 
   const stage = createStage(canvas, {
     reducedMotion,
+    reference: isShot,
     preserveDrawingBuffer: isDebug || isShot,
     onRingStrike(ringIndex, locked) {
       sound.playRingBell(ringIndex, locked);
@@ -99,10 +100,29 @@ if (!supportsWebGL2()) {
     { passive: true }
   );
 
+  // A drag orbits the trial instrument. Suppress a strike after dragging.
+  let orbitX = null;
+  let travel = 0;
+  canvas.addEventListener('pointerdown', (e) => {
+    travel = 0;
+    touchMoved = false;
+    if (!stage.state.trial) return;
+    orbitX = e.clientX;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('lostpointercapture', () => { orbitX = null; });
+
   // Pointer interaction on the 3D canvas (X-Ray hover, cursor-wake plexus, ring click-strike)
   canvas.addEventListener(
     'pointermove',
     (e) => {
+      if (orbitX !== null && stage.state.trial) {
+        const dx = e.clientX - orbitX;
+        orbitX = e.clientX;
+        travel += Math.abs(dx);
+        stage.state.orbit -= dx * 5 / innerWidth;
+        return;
+      }
       const isTouch = e.pointerType === 'touch';
       stage.handlePointerMove(e.clientX, e.clientY, isTouch);
       if (stage.state.hoveredCore) {
@@ -119,10 +139,10 @@ if (!supportsWebGL2()) {
   );
 
   canvas.addEventListener('click', (e) => {
-    if (touchMoved) return;
+    if (touchMoved || travel > 5) return;
     sound.unlock();
     const hit = stage.handlePointerClick(e.clientX, e.clientY);
-    if (!hit) {
+    if (!hit && !stage.state.trial) {
       // Clicking open space gently impulses the next unaligned ring for effortless playability
       const nextUnaligned = stage.state.ringLocked.findIndex((l) => !l);
       if (nextUnaligned >= 0) stage.strikeRing(nextUnaligned, false);
@@ -135,6 +155,23 @@ if (!supportsWebGL2()) {
   window.addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     const key = e.key.toLowerCase();
+    if (e.code === 'Space' && e.target.closest('button')) return;
+    if (stage.state.trial) {
+      if (key === 'escape') document.getElementById('trial-toggle').click();
+      else if (key === 'r') stage.resetExperience();
+      else if (key === 'h') document.getElementById('hint').click();
+      else if (key === 'u') stage.state.trial.undo();
+      else if (key === 'arrowleft' || key === 'arrowright') stage.state.orbit += key === 'arrowleft' ? -0.15 : 0.15;
+      else if (key >= '1' && key <= '4') {
+        sound.unlock();
+        stage.strikeRing(Number(key)-1);
+      } else if (!['m', 'x', 't', 'c', 'v'].includes(key)) return;
+      if (!['m', 'x', 't', 'c', 'v'].includes(key)) {
+        e.preventDefault();
+        hud.sync();
+        return;
+      }
+    }
 
     if (e.key === 'ArrowDown' || key === 's') {
       e.preventDefault();
@@ -275,5 +312,5 @@ if (!supportsWebGL2()) {
     sound.update(Math.min(0.05, dt), stage.state);
     hud.sync();
   }
-  requestAnimationFrame(animate);
+  if (!isShot) requestAnimationFrame(animate);
 }

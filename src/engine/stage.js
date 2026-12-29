@@ -1,3 +1,5 @@
+import { createTrial } from './meridian.js';
+import { mountOptics } from './meridian-optics.js';
 import * as THREE from 'three';
 import { G } from './glsl.js';
 import { cameraPose, cameraFov } from './camera.js';
@@ -56,10 +58,14 @@ export function createStage(canvas, options = {}) {
   renderer.autoClear = true;
   renderer.info.autoReset = false;
 
+  const gl = renderer.getContext();
+  const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+  const software = debugInfo && /swiftshader|llvmpipe/i.test(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL));
+  const pixelLimit = () => software && !options.reference ? Math.sqrt(300000 / (width * height)) : Infinity;
   let width = window.innerWidth;
   let height = window.innerHeight;
   let isSmall = width <= 768;
-  let dpr = Math.min(window.devicePixelRatio || 1, isSmall ? 1.0 : 1.5);
+  let dpr = Math.min(window.devicePixelRatio || 1, isSmall ? 1.0 : 1.5, pixelLimit());
   renderer.setPixelRatio(dpr);
   renderer.setSize(width, height, false);
 
@@ -72,6 +78,7 @@ export function createStage(canvas, options = {}) {
   const skyDome = buildSkyDome();
   const vault = buildVault();
   const orrery = buildOrrery(vault.archMat);
+  const updateOptics = mountOptics(orrery);
   const basin = buildMirrorBasin();
   const sparks = buildHarmonicSparks();
   const plexus = buildOrbitalPlexus();
@@ -85,11 +92,13 @@ export function createStage(canvas, options = {}) {
   scene.add(sparks);
   scene.add(plexus.group);
 
-  const post = createPostPipeline(renderer, width, height, dpr, isSmall);
+  const post = createPostPipeline(renderer, width, height, dpr, isSmall || (software && !options.reference));
   const raycaster = new THREE.Raycaster();
 
   // Canonical state
   const state = {
+    trial: null,
+    orbit: 0,
     time: 0,
     scrollTarget: 0.04,
     scrollSmooth: 0.04,
@@ -150,7 +159,35 @@ export function createStage(canvas, options = {}) {
     return Math.max(state.themeEpoch, sc.epoch);
   }
 
+  let saved;
+  function startTrial(level = 0) {
+    if (!state.trial) {
+      saved = { ...state, pinned: xray.isPinned() };
+      state.ringAngles = state.ringAngles.slice();
+      state.ringVel = [0, 0, 0, 0];
+      state.ringLocked = [false, false, false, false];
+      state.orbit = 0.46;
+      state.holdEclipse = false;
+      setSplitRatio(0);
+      state.scenarioId = 'calibration';
+    }
+    xray.setPinned(false);
+    state.trial = createTrial(level);
+    state.syzygyNotified = false;
+    state.syzygy = 0;
+    state.pulse = 0.45;
+  }
+
+  function leaveTrial() {
+    if (!state.trial) return;
+    const { pinned, ...original } = saved;
+    Object.assign(state, original, { time: state.time, themeEpoch: state.themeEpoch, holdEclipse: false });
+    xray.setPinned(pinned);
+    saved = null;
+  }
+
   function setScrollTarget(s) {
+    if (state.trial) return;
     state.scrollTarget = Math.min(1, Math.max(0, s));
   }
 
@@ -164,7 +201,7 @@ export function createStage(canvas, options = {}) {
   }
 
   function setScenario(id) {
-    if (!SCENARIOS[id]) return;
+    if (state.trial || !SCENARIOS[id]) return;
     state.scenarioId = id;
     const sc = SCENARIOS[id];
     for (let i = 0; i < 4; i++) {
@@ -207,6 +244,13 @@ export function createStage(canvas, options = {}) {
    */
   function strikeRing(ringIndex, snapTowardMeridian = false) {
     const idx = ((ringIndex % 4) + 4) % 4;
+    if (state.trial) {
+      if (state.trial.solved) return;
+      state.trial.advance(idx);
+      state.pulse = 0.65;
+      onRingStrike(idx, state.trial.dials[idx] === 0, RING_NAMES[idx]);
+      return;
+    }
     const err = normalizeAnglePi(state.ringAngles[idx]);
     if (snapTowardMeridian || Math.abs(err) < 0.72) {
       // Nudge cleanly into meridian alignment lock!
@@ -225,6 +269,7 @@ export function createStage(canvas, options = {}) {
   }
 
   function alignAllRings() {
+    if (state.trial) return;
     for (let i = 0; i < 4; i++) {
       state.ringAngles[i] = 0;
       state.ringVel[i] = 0;
@@ -233,10 +278,12 @@ export function createStage(canvas, options = {}) {
     state.pulse = 1.0;
     state.warp = 0.75;
     state.syzygy = 1.0;
+    state.syzygyNotified = true;
     onSyzygyAchieved();
   }
 
   function resetExperience() {
+    if (state.trial) return startTrial(state.trial.level);
     state.scenarioId = 'calibration';
     state.splitExplicit = false;
     state.splitRatio = 0;
@@ -370,7 +417,7 @@ export function createStage(canvas, options = {}) {
     width = Math.max(1, w);
     height = Math.max(1, h);
     isSmall = width <= 768;
-    dpr = Math.min(window.devicePixelRatio || 1, isSmall ? 1.0 : 1.5);
+    dpr = Math.min(window.devicePixelRatio || 1, isSmall ? 1.0 : 1.5, pixelLimit());
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
 
@@ -442,7 +489,7 @@ export function createStage(canvas, options = {}) {
 
     // 1. Scroll ride buffer + idle cruise + GUIDE autopilot takeover
     const prevP = state.p;
-    if (state.guideActive && !reducedMotion) {
+    if (!state.trial && state.guideActive && !reducedMotion) {
       state.guideT += dt / GUIDE_GATE.duration;
       const t = Math.min(1, state.guideT);
       const ease = t * t * (3 - 2 * t);
@@ -450,7 +497,7 @@ export function createStage(canvas, options = {}) {
       state.scrollTarget = toScroll(state.p);
       state.scrollSmooth = state.scrollTarget;
       if (t >= 1) state.guideActive = false;
-    } else {
+    } else if (!state.trial) {
       // Gentle idle cruise outside interactive rest zones
       if (!reducedMotion) {
         const cr = cruiseRate(state.p);
@@ -482,7 +529,19 @@ export function createStage(canvas, options = {}) {
     }
 
     // 2. Pure tamed Hermite camera pose
-    cameraPose(state.p, _camPos, _camLook, camera.aspect);
+    if (state.trial) {
+      const a = state.orbit;
+      _camPos.set(15.6 * Math.sin(a), 14.4, 15.6 * Math.cos(a));
+      _camLook.set(0, 6.8, 0);
+    } else {
+      cameraPose(state.p, _camPos, _camLook, camera.aspect);
+    }
+    const fov = state.trial ? Math.max(68, 360 / Math.PI * Math.atan(0.46 / camera.aspect)) : cameraFov(camera.aspect);
+    if (camera.fov !== fov) {
+      camera.fov = mirrorCam.fov = fov;
+      camera.updateProjectionMatrix();
+      mirrorCam.updateProjectionMatrix();
+    }
     camera.position.copy(_camPos);
     camera.lookAt(_camLook);
     camera.updateMatrixWorld(true);
@@ -493,7 +552,15 @@ export function createStage(canvas, options = {}) {
     let lockedCount = 0;
     let fluxSum = 0;
     for (let i = 0; i < 4; i++) {
-      if (sc.autoAlign) {
+      if (state.trial) {
+        const target = state.trial.dials[i] * Math.PI / 3;
+        const delta = normalizeAnglePi(target - state.ringAngles[i]);
+        const settled = reducedMotion || options.reference || Math.abs(delta) < 0.012;
+        const step = settled ? delta : delta * (1 - Math.exp(-dt * 14));
+        state.ringAngles[i] += step;
+        state.ringVel[i] = settled ? 0 : step / dt;
+        state.ringLocked[i] = settled && state.trial.dials[i] === 0;
+      } else if (sc.autoAlign) {
         const err = normalizeAnglePi(state.ringAngles[i]);
         state.ringAngles[i] -= err * Math.min(1, dt * 5.0);
         state.ringVel[i] = 0;
@@ -514,7 +581,8 @@ export function createStage(canvas, options = {}) {
       }
 
       const normErr = Math.abs(normalizeAnglePi(state.ringAngles[i]));
-      const aligned = state.ringLocked[i] || normErr < 0.18;
+      const aligned = state.ringLocked[i] || (!state.trial && normErr < 0.18);
+      updateOptics(i, Boolean(state.trial), aligned);
       if (aligned) lockedCount++;
       fluxSum += Math.abs(state.ringVel[i]);
 
@@ -532,8 +600,13 @@ export function createStage(canvas, options = {}) {
     G.uSyzygy.value = state.syzygy;
     if (lockedCount === 4 && !state.syzygyNotified) {
       state.syzygyNotified = true;
+      if (state.trial) {
+        state.pulse = 1;
+        xray.setPinned(true);
+      }
       onSyzygyAchieved();
     } else if (lockedCount < 4) {
+      if (state.trial && state.syzygyNotified) xray.setPinned(false);
       state.syzygyNotified = false;
     }
 
@@ -618,6 +691,8 @@ export function createStage(canvas, options = {}) {
     warmup,
     resize,
     dispose,
+    startTrial,
+    leaveTrial,
     setScrollTarget,
     jumpToP,
     setScenario,

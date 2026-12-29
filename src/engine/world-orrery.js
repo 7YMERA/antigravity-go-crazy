@@ -257,7 +257,7 @@ function buildHarmonicShield() {
         vec3 N = normalize(vWorldNorm);
         vec3 V = normalize(uCamPos - vWorldPos);
         vec3 D = normalize(vLocalDir);
-        float fres = pow(1.0 - abs(dot(N, V)), 2.8);
+        float fres = pow(max(0.0, 1.0 - abs(dot(N, V))), 2.8);
 
         // Subtle engraved spherical latitude/longitude harmonic grid
         float lat = abs(fract(D.y * 6.0) - 0.5);
@@ -276,7 +276,7 @@ function buildHarmonicShield() {
           vec3 dir = hitDir(fi, uTime - age * 0.01);
           float ang = acos(clamp(dot(D, dir), -1.0, 1.0));
           float ringR = 0.06 + age * 0.55;
-          float ripple = exp(-pow((ang - ringR) * 16.0, 2.0)) * decay;
+          float ripple = exp(-pow(abs(ang - ringR) * 16.0, 2.0)) * decay;
           float spot = exp(-ang * 10.0) * exp(-age * 11.0);
           impactSum += ripple * 1.15 + spot * 1.6;
         }
