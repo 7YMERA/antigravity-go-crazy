@@ -48,7 +48,7 @@ const server = http.createServer((req, res) => {
 
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const { port } = server.address();
-const baseUrl = `http://127.0.0.1:${port}/?debug&shot`;
+const baseUrl = `http://127.0.0.1:${port}/heliostat.html?debug&shot`;
 
 const pyDriver = `
 import json, os, sys
@@ -57,7 +57,7 @@ from playwright.sync_api import sync_playwright
 base_url = sys.argv[1]
 shot_dir = sys.argv[2]
 
-chrome_path = "/usr/bin/google-chrome" if os.path.exists("/usr/bin/google-chrome") else None
+chrome_path = "/usr/bin/google-chrome" if os.path.exists("/usr/bin/google-chrome") else ("/usr/bin/chromium" if os.path.exists("/usr/bin/chromium") else None)
 launch_args = [
     "--use-gl=angle",
     "--use-angle=swiftshader",

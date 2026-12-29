@@ -1,40 +1,114 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>HELIOSTAT — Interactive Celestial Automaton Observatory</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lantern Vale • Nightfall</title>
     <meta
       name="description"
-      content="An interactive 3D WebGL brass-and-travertine celestial horology observatory featuring a 3-pass depth-eraser X-ray scanner, live Solstice/Eclipse split-wipe, planar mirror basin, and procedural Web Audio chimes."
+      content="Paint a wish onto a paper lantern and let the wind carry it over a moonlit valley."
     />
     <link
       rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231C1915'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%23C6923A' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23C84628'/%3E%3Cpath d='M16 3v5M16 24v5M3 16h5M24 16h5' stroke='%23F2EAE0' stroke-width='1.5'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='orange' d='M2 2h20l-4 20H6Z'/%3E%3C/svg%3E"
     />
   </head>
   <body>
-    <a class="skip-link" href="#main-controls">Skip to observatory controls</a>
-
-    <canvas id="stage-canvas" aria-label="HELIOSTAT interactive 3D celestial observatory"></canvas>
-
-    <div id="hud-root"></div>
-
-    <div class="hs-splash" id="hs-splash" role="status" aria-live="polite">
-      <p class="hs-splash-mark">HELIOSTAT</p>
-      <p class="hs-splash-sub">CALIBRATING CELESTIAL HOROLOGY</p>
-      <div class="hs-splash-bar" aria-hidden="true"></div>
-    </div>
-
-    <section class="hs-fallback" id="hs-fallback" aria-label="WebGL fallback notice">
-      <h1 class="hs-splash-mark">HELIOSTAT</h1>
-      <p class="hs-chapter-sub">
-        This interactive 3D celestial observatory requires WebGL2 hardware acceleration. Please enable WebGL in your
-        browser settings and reload.
-      </p>
-    </section>
-
-    <script type="module" src="/src/main.js"></script>
+    <canvas
+      aria-label="Floating lanterns over a mountain lake. Drag to steer the wind."
+    ></canvas>
+    <div id="still"></div>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 40 44" aria-hidden="true">
+          <path
+            d="M8 10q12-6 24 0l-4 22q-8 4-16 0zM8 10q12 5 24 0M12 32q8-4 16 0M20 1v6m0 27v8m-5-7v4m10-4v4M15 12l2 18m8-18-2 18"
+          /></svg
+        >Nightfall
+      </div>
+      <button
+        id="sound"
+        aria-label="Sound"
+        aria-pressed="false"
+        title="Sound (M)"
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M2 10v4m5-8v12m5-16v20m5-15v10m5-7v4" /></svg
+        ><span>Sound off</span>
+      </button>
+      <button id="full" aria-label="Toggle fullscreen" title="Fullscreen">
+        <svg viewBox="0 0 24 24">
+          <path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5" />
+        </svg>
+      </button>
+    </header>
+    <main>
+      <section id="start">
+        <h1>Lantern <i>Vale</i></h1>
+        <p>Send a wish into the night sky.</p>
+        <button class="gold" id="write">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 21l13-13M6 18l1-7 8-8q6-2 6 4l-5 5h-4l2 2-3 3z" /></svg
+          >Write a wish
+        </button>
+      </section>
+      <form hidden>
+        <h2>Make a wish</h2>
+        <label for="wish">Your words will appear on the paper.</label>
+        <textarea
+          id="wish"
+          rows="3"
+          maxlength="48"
+          placeholder="I wish for…"
+          required
+        ></textarea>
+        <small><span id="count">0 / 48</span>Saved on this device only</small>
+        <div class="row">
+          <button class="gold" id="send">
+            Release lantern
+            <svg viewBox="0 0 24 24">
+              <path d="M12 21V3m-7 7 7-7 7 7" />
+            </svg></button
+          ><button type="button" id="cancel">Cancel</button>
+        </div>
+      </form>
+      <section hidden id="done">
+        <h2>Wish released</h2>
+        <p id="message"></p>
+        <button id="again" class="gold">Light another</button>
+      </section>
+    </main>
+    <footer>
+      <button id="journal">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" /></svg
+        >My wishes <b>0</b>
+      </button>
+      <div id="hint">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M2 9h10a3 3 0 1 0-3-3M2 13h17a3 3 0 1 0-3-3M5 17h7a2 2 0 1 1-2 2"
+          /></svg
+        >Drag to guide the wind
+      </div>
+      <div class="row" id="styles">
+        <button id="prev" aria-label="Previous paper design">
+          <svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6" /></svg></button
+        ><span id="design" aria-live="polite">Pines</span
+        ><button id="next" aria-label="Next paper design">
+          <svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6" /></svg>
+        </button>
+      </div>
+    </footer>
+    <dialog aria-labelledby="title">
+      <button id="close" aria-label="Close journal">
+        <svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" /></svg>
+      </button>
+      <h2 id="title">My wishes</h2>
+      <p id="note"></p>
+      <div id="entries"></div>
+    </dialog>
+    <div role="status" id="status"></div>
+    <script type="module" src="/src/vale.js"></script>
   </body>
 </html>

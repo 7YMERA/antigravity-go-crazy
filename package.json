@@ -3,21 +3,26 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "HELIOSTAT — Interactive 3D Brass & Travertine Celestial Automaton Observatory",
+  "description": "Lantern Vale and Heliostat — two interactive WebGL worlds",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
-    "oracle": "node tools/oracle.mjs",
+    "oracle": "node tools/oracle.mjs && node tools/flight.mjs",
     "check:static": "node tools/static-check.mjs",
-    "verify": "node tools/verify.mjs"
+    "verify": "node tools/verify.mjs",
+    "verify:vale": "node tools/vale.mjs"
   },
   "dependencies": {
+    "@fontsource/bodoni-moda": "^6.0.0",
+    "@fontsource/dm-sans": "^6.0.1",
     "@fontsource/fraunces": "^5.2.5",
     "@fontsource/ibm-plex-mono": "^5.2.5",
     "three": "^0.174.0"
   },
   "devDependencies": {
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
     "vite": "^6.2.0"
   }
 }
