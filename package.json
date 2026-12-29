@@ -1,0 +1,23 @@
+{
+  "name": "heliostat",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "HELIOSTAT — Interactive 3D Brass & Travertine Celestial Automaton Observatory",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "oracle": "node tools/oracle.mjs",
+    "check:static": "node tools/static-check.mjs",
+    "verify": "node tools/verify.mjs"
+  },
+  "dependencies": {
+    "@fontsource/fraunces": "^5.2.5",
+    "@fontsource/ibm-plex-mono": "^5.2.5",
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}
